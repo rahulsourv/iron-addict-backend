@@ -1,6 +1,6 @@
 # Iron Addicts Backend
 
-Node.js 24 and Express 5 REST API for the Iron Addicts gym website. The gym admin logs in and manages the photo gallery. Photos are stored in Cloudflare R2, and their details and order are stored in MongoDB.
+Node.js 24 and Express 5 REST API for the Iron Addicts gym website. The gym admin logs in and manages the photo gallery. Photos are stored in Cloudinary, and their details and order are stored in MongoDB.
 
 ## Local setup
 
@@ -8,7 +8,7 @@ Node.js 24 and Express 5 REST API for the Iron Addicts gym website. The gym admi
 2. Copy `.env.example` to `.env`. Keep it private and out of Git.
 3. Set `MONGODB_URI` to a MongoDB Atlas or local URI that includes a database name.
 4. Set `JWT_SECRET` to at least 32 random bytes, for example with `node -e "console.log(require('crypto').randomBytes(48).toString('base64url'))"`.
-5. Set up Cloudflare R2 (see below), or leave the `R2_*` variables empty. Without them the API still runs, but uploads return `503 IMAGE_STORAGE_UNCONFIGURED`.
+5. Set up Cloudinary (see below), or leave the `CLOUDINARY_*` variables empty. Without them the API still runs, but uploads return `503 IMAGE_STORAGE_UNCONFIGURED`.
 6. Create the admin account, then run `npm run dev`.
 
 ```powershell
@@ -24,24 +24,20 @@ try {
 
 There is no public sign-up. Every account is created with the seed script.
 
-## Cloudflare R2
+## Cloudinary
 
-1. In the Cloudflare dashboard, open **R2** and create a bucket, for example `iron-addicts-gallery`.
-2. In the bucket's **Settings**, turn on public access. Either connect a custom domain (recommended, such as `media.yourdomain.com`) or enable the `r2.dev` URL.
-3. Under **R2 → Manage API tokens**, create a token with **Object Read & Write** on that bucket only.
-4. Fill in `.env`:
+Copy these from the Cloudinary console under **Settings → API Keys**:
 
-| Variable               | Value                                                        |
-| ---------------------- | ------------------------------------------------------------ |
-| `R2_ACCOUNT_ID`        | The 32-character account ID shown on the R2 overview page    |
-| `R2_ACCESS_KEY_ID`     | The token's access key ID                                    |
-| `R2_SECRET_ACCESS_KEY` | The token's secret access key                                |
-| `R2_BUCKET`            | The bucket name                                              |
-| `R2_PUBLIC_URL`        | The public bucket URL or custom domain, with no trailing `/` |
+| Variable                | Value                                        |
+| ----------------------- | -------------------------------------------- |
+| `CLOUDINARY_CLOUD_NAME` | The cloud name (product environment)         |
+| `CLOUDINARY_API_KEY`    | The API key                                  |
+| `CLOUDINARY_API_SECRET` | The API secret                               |
+| `CLOUDINARY_FOLDER`     | Optional. Defaults to `iron-addicts/gallery` |
 
-Set all five or none. A partial setup stops the server at startup.
+Set all three credentials or none. A partial setup stops the server at startup. Uploads are signed on the server, so the secret never reaches the browser.
 
-Each upload gets a new random key under `gallery/`, so files are served with a one-year immutable cache. Replacing or deleting a photo removes the old file from the bucket.
+Each upload gets a new random public ID in the folder. Replacing or deleting a photo removes the old image from Cloudinary and invalidates its CDN cache.
 
 ## API
 
@@ -60,7 +56,7 @@ All responses use `{ success, message, data }`, and errors use `{ success: false
 | `PATCH`  | `/api/v1/admin/gallery/:id`       | Admin | `{ alt?, caption?, isPublished? }`                                                            |
 | `PUT`    | `/api/v1/admin/gallery/:id/image` | Admin | Swap the picture and keep its text and position. The body is the raw image file               |
 | `PUT`    | `/api/v1/admin/gallery/order`     | Admin | `{ ids: [...] }` containing every photo id once, in the new order                             |
-| `DELETE` | `/api/v1/admin/gallery/:id`       | Admin | Deletes the record and the R2 file                                                            |
+| `DELETE` | `/api/v1/admin/gallery/:id`       | Admin | Deletes the record and the Cloudinary image                                                   |
 
 Admin routes need `Authorization: Bearer <accessToken>`. Uploads accept JPEG, PNG, WebP and AVIF up to `MAX_IMAGE_BYTES` (8 MB by default). The file's bytes are checked, so a renamed non-image file is rejected.
 
@@ -92,7 +88,7 @@ await fetch(
 | `RATE_LIMIT_WINDOW_MS`, `RATE_LIMIT_MAX_REQUESTS`           | `900000` and `300` requests per client per window.                         |
 | `AUTH_RATE_LIMIT_WINDOW_MS`, `AUTH_RATE_LIMIT_MAX_REQUESTS` | `900000` and `10` login or password-change attempts per window.            |
 | `MAX_IMAGE_BYTES`                                           | `8388608` (8 MB), within 100 KB–20 MB.                                     |
-| `R2_*`                                                      | See [Cloudflare R2](#cloudflare-r2).                                       |
+| `CLOUDINARY_*`                                              | See [Cloudinary](#cloudinary).                                             |
 | `TRUST_PROXY_HOPS`                                          | Optional. Set it behind a known reverse proxy so rate limits see real IPs. |
 
 ## Repository layout
@@ -105,9 +101,9 @@ iron-addicts-backend/
   models/        User, GalleryImage
   routes/        Public routes and authenticated admin routers
   scripts/       Admin seed
-  utils/         JWT, passwords, R2 storage, image-type detection, response helpers
+  utils/         JWT, passwords, Cloudinary storage, image-type detection, response helpers
   validations/   Zod request schemas
-  tests/         HTTP tests against an in-memory MongoDB and a fake R2
+  tests/         HTTP tests against an in-memory MongoDB and a fake image store
   app.js         Express application factory
   server.js      Startup and graceful shutdown
 ```

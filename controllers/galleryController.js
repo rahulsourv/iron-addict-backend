@@ -30,7 +30,7 @@ function requireStorage(storage) {
     throw new ApiError(
       503,
       'IMAGE_STORAGE_UNCONFIGURED',
-      'Set the R2_* variables in the backend environment and restart it.',
+      'Set the CLOUDINARY_* variables in the backend environment and restart it.',
     );
   }
 }
@@ -47,27 +47,29 @@ function readImage(body) {
   return type;
 }
 
-// Uploads to R2 and hands back where it landed. The caller owns cleanup if
-// saving the database record afterwards fails.
-async function putImage(storage, body, { contentType, extension }) {
-  const key = `gallery/${randomUUID()}.${extension}`;
+// Uploads to image storage and hands back where it landed. The caller owns
+// cleanup if saving the database record afterwards fails.
+async function putImage(storage, body, { contentType }) {
+  let stored;
   try {
-    await storage.upload(key, body, contentType);
+    stored = await storage.upload(randomUUID(), body, contentType);
   } catch {
     throw new ApiError(
       502,
       'IMAGE_UPLOAD_FAILED',
-      'Cloudflare R2 rejected or did not answer the upload. Try again.',
+      'Cloudinary rejected or did not answer the upload. Try again.',
     );
   }
-  return { key, url: storage.publicUrl(key), contentType, size: body.length };
+  return { key: stored.key, url: stored.url, contentType, size: body.length };
 }
 
 async function removeQuietly(storage, key) {
   try {
     await storage.remove(key);
   } catch {
-    console.error(`Could not delete R2 object ${key}; remove it manually`);
+    console.error(
+      `Could not delete Cloudinary image ${key}; remove it manually`,
+    );
   }
 }
 

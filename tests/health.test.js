@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { validateEnv } from '../config/env.js';
+import { signParams } from '../utils/cloudinaryStorage.js';
 import { makeApp, testConfig } from './testApp.js';
 
 describe('health and configuration', () => {
@@ -37,20 +38,32 @@ describe('health and configuration', () => {
     ).toThrow(/JWT_SECRET/);
   });
 
-  it('rejects a partial R2 configuration', () => {
-    expect(() => testConfig({ R2_BUCKET: 'gym-gallery' })).toThrow(
-      /R2_ACCOUNT_ID/,
+  it('rejects a partial Cloudinary configuration', () => {
+    expect(() => testConfig({ CLOUDINARY_CLOUD_NAME: 'demo' })).toThrow(
+      /CLOUDINARY_API_KEY/,
     );
   });
 
-  it('accepts a full R2 configuration and trims the public URL', () => {
+  it('accepts a full Cloudinary configuration with a default folder', () => {
     const config = testConfig({
-      R2_ACCOUNT_ID: 'a'.repeat(32),
-      R2_ACCESS_KEY_ID: 'key',
-      R2_SECRET_ACCESS_KEY: 'secret',
-      R2_BUCKET: 'gym-gallery',
-      R2_PUBLIC_URL: 'https://media.example.com/',
+      CLOUDINARY_CLOUD_NAME: 'demo',
+      CLOUDINARY_API_KEY: '123456789012345',
+      CLOUDINARY_API_SECRET: 'abcdefghijklmnopqrstuvwxyz0',
     });
-    expect(config.R2_PUBLIC_URL).toBe('https://media.example.com');
+    expect(config.CLOUDINARY_FOLDER).toBe('iron-addicts/gallery');
+  });
+
+  it('signs Cloudinary parameters the documented way', () => {
+    // Example from Cloudinary's "Generating authentication signatures" guide.
+    expect(
+      signParams(
+        {
+          eager: 'w_400,h_300,c_pad|w_260,h_200,c_crop',
+          public_id: 'sample_image',
+          timestamp: '1315060510',
+        },
+        'abcd',
+      ),
+    ).toBe('bfd09f95f331f558cbd1320e67aa8d488770583e');
   });
 });

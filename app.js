@@ -7,9 +7,9 @@ import errorMiddleware from './middlewares/errorMiddleware.js';
 import notFoundMiddleware from './middlewares/notFoundMiddleware.js';
 import createRateLimiter from './middlewares/rateLimitMiddleware.js';
 import createApiRoutes from './routes/index.js';
-import createR2Storage from './utils/r2Storage.js';
+import createCloudinaryStorage from './utils/cloudinaryStorage.js';
 
-// `storage` can be swapped out in tests; production uses Cloudflare R2.
+// `storage` can be swapped out in tests; production uses Cloudinary.
 export default function createApp(config, { storage } = {}) {
   const app = express();
   app.disable('x-powered-by');
@@ -36,7 +36,9 @@ export default function createApp(config, { storage } = {}) {
     '/api/v1',
     createRateLimiter(config),
     express.json({ limit: '100kb' }),
-    createApiRoutes(config, { storage: storage ?? createR2Storage(config) }),
+    createApiRoutes(config, {
+      storage: storage ?? createCloudinaryStorage(config),
+    }),
   );
   app.use(notFoundMiddleware);
   app.use(errorMiddleware);

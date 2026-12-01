@@ -31,16 +31,20 @@ export function testConfig(overrides = {}) {
   });
 }
 
-// In-memory stand-in for Cloudflare R2.
+// In-memory stand-in for Cloudinary.
 export function fakeStorage({ configured = true, failUpload = false } = {}) {
   const objects = new Map();
   return {
     configured,
     objects,
-    publicUrl: (key) => `https://media.example.com/${key}`,
-    async upload(key, body, contentType) {
+    async upload(id, body, contentType) {
       if (failUpload) throw new Error('upload failed');
+      const key = `iron-addicts/gallery/${id}`;
       objects.set(key, { body, contentType });
+      return {
+        key,
+        url: `https://res.cloudinary.com/demo/image/upload/${key}`,
+      };
     },
     async remove(key) {
       objects.delete(key);

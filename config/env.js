@@ -10,12 +10,10 @@ const blankToUndefined = (value) =>
   typeof value === 'string' && value.trim() ? value.trim() : undefined;
 const optional = (schema) => z.preprocess(blankToUndefined, schema.optional());
 
-const R2_KEYS = [
-  'R2_ACCOUNT_ID',
-  'R2_ACCESS_KEY_ID',
-  'R2_SECRET_ACCESS_KEY',
-  'R2_BUCKET',
-  'R2_PUBLIC_URL',
+const CLOUDINARY_KEYS = [
+  'CLOUDINARY_CLOUD_NAME',
+  'CLOUDINARY_API_KEY',
+  'CLOUDINARY_API_SECRET',
 ];
 
 const schema = z
@@ -71,13 +69,16 @@ const schema = z
       .min(100 * 1024)
       .max(20 * 1024 * 1024)
       .default(8 * 1024 * 1024),
-    R2_ACCOUNT_ID: optional(z.string().regex(/^[a-f0-9]{32}$/)),
-    R2_ACCESS_KEY_ID: optional(z.string().max(256)),
-    R2_SECRET_ACCESS_KEY: optional(z.string().max(256)),
-    R2_BUCKET: optional(z.string().regex(/^[a-z0-9][a-z0-9-]{1,61}[a-z0-9]$/)),
-    R2_PUBLIC_URL: optional(
-      webUrl.transform((value) => value.replace(/\/+$/, '')),
+    CLOUDINARY_CLOUD_NAME: optional(z.string().regex(/^[A-Za-z0-9_-]{1,128}$/)),
+    CLOUDINARY_API_KEY: optional(z.string().regex(/^\d{6,32}$/)),
+    CLOUDINARY_API_SECRET: optional(
+      z.string().regex(/^[A-Za-z0-9_-]{10,128}$/),
     ),
+    CLOUDINARY_FOLDER: z
+      .string()
+      .trim()
+      .regex(/^[A-Za-z0-9_-]+(\/[A-Za-z0-9_-]+)*$/)
+      .default('iron-addicts/gallery'),
     TRUST_PROXY_HOPS: z.coerce.number().int().min(1).max(5).optional(),
   })
   .superRefine((value, context) => {
@@ -88,13 +89,13 @@ const schema = z
         message: 'JWT signing secret is required in production',
       });
     }
-    const provided = R2_KEYS.filter((key) => value[key]);
-    if (provided.length && provided.length !== R2_KEYS.length) {
-      for (const key of R2_KEYS.filter((entry) => !value[entry])) {
+    const provided = CLOUDINARY_KEYS.filter((key) => value[key]);
+    if (provided.length && provided.length !== CLOUDINARY_KEYS.length) {
+      for (const key of CLOUDINARY_KEYS.filter((entry) => !value[entry])) {
         context.addIssue({
           code: 'custom',
           path: [key],
-          message: 'Set all R2 variables or none of them',
+          message: 'Set all Cloudinary variables or none of them',
         });
       }
     }

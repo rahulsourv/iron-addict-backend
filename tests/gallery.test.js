@@ -53,9 +53,9 @@ it('uploads to storage and shows only published images publicly, in order', asyn
     isPublished: true,
     contentType: 'image/jpeg',
   });
-  expect(first.body.data.key).toMatch(/^gallery\/[0-9a-f-]{36}\.jpg$/);
+  expect(first.body.data.key).toMatch(/^iron-addicts\/gallery\/[0-9a-f-]{36}$/);
   expect(first.body.data.url).toBe(
-    `https://media.example.com/${first.body.data.key}`,
+    `https://res.cloudinary.com/demo/image/upload/${first.body.data.key}`,
   );
   expect(storage.objects.get(first.body.data.key).contentType).toBe(
     'image/jpeg',
@@ -98,7 +98,7 @@ it('rejects images over the size limit', async () => {
   expect(body.code).toBe('PAYLOAD_TOO_LARGE');
 });
 
-it('explains when R2 is not configured', async () => {
+it('explains when Cloudinary is not configured', async () => {
   const { api, token } = await setup({
     storage: fakeStorage({ configured: false }),
   });
@@ -106,7 +106,7 @@ it('explains when R2 is not configured', async () => {
   expect(body.code).toBe('IMAGE_STORAGE_UNCONFIGURED');
 });
 
-it('does not save a record when the R2 upload fails', async () => {
+it('does not save a record when the Cloudinary upload fails', async () => {
   const { api, token } = await setup({
     storage: fakeStorage({ failUpload: true }),
   });
@@ -154,7 +154,8 @@ it('replaces the picture and deletes the old file from storage', async () => {
     .expect(200);
   expect(body.data.id).toBe(created.data.id);
   expect(body.data.caption).toBe('Keep me');
-  expect(body.data.key).toMatch(/\.png$/);
+  expect(body.data.key).not.toBe(created.data.key);
+  expect(body.data.contentType).toBe('image/png');
   expect(storage.objects.has(created.data.key)).toBe(false);
   expect(storage.objects.has(body.data.key)).toBe(true);
 });
